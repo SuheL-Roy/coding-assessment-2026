@@ -1,58 +1,50 @@
 <?php
 
-/**
- * PDFGenerator - Generate PDF invoices
- *
- * Status: NOT IMPLEMENTED
- *
- * UPDATE (Monday morning): Policy changed - Composer packages are now APPROVED!
- * You may use any PDF library: FPDF, TCPDF, Dompdf, or others.
- *
- * Previous blocker (resolved):
- * - Was blocked on "no external libraries" policy
- * - Policy has been updated - external libraries now allowed
- * - Can proceed with implementation using Composer packages
- */
+
 class PDFGenerator {
 
     /**
-     * Generate PDF from invoice
-     *
-     * UPDATE (Monday): Composer packages are now APPROVED!
-     *
-     * Suggested approaches:
-     * - FPDF: Lightweight, simple API
-     * - TCPDF: More features, HTML support
-     * - Dompdf: HTML/CSS to PDF conversion
-     *
-     * Requirements:
-     * - Generate PDF from invoice data
-     * - Include all invoice details (items, totals, tax, etc.)
-     * - Return file path or PDF content
-     *
-     * @param Invoice $invoice
-     * @return string PDF file path or content
-     * @throws Exception Currently not implemented
+     * Generate PDF from invoice (raw PDF, saves file)
      */
-    public function generatePDF($invoice) {
-        throw new Exception(
-            "PDF generation not implemented. " .
-            "You may now use Composer packages (FPDF, TCPDF, Dompdf, etc.)."
-        );
+    public function generatePDF($invoice, $savePath = null) {
+        if (!$savePath) {
+            $savePath = 'invoice_' . $invoice->getId() . '.pdf';
+        }
+
+        // Build PDF text content
+        $text = "BT /F1 14 Tf 50 800 Td (Invoice #" . $invoice->getId() . ") Tj ET\n";
+        $text .= "BT /F1 12 Tf 50 780 Td (Customer: " . $invoice->getCustomer() . ") Tj ET\n";
+
+        $y = 760;
+        foreach ($invoice->getItems() as $item) {
+            $qty = $item['qty'];
+            $line = $item['name'] . " - $" . number_format($item['price'], 2) .
+                    " x " . $qty . " = $" . number_format($item['price'] * $qty, 2);
+            $text .= "BT /F1 12 Tf 50 $y Td (" . $line . ") Tj ET\n";
+            $y -= 20;
+        }
+
+        $text .= "BT /F1 12 Tf 50 " . ($y - 10) . " Td (Total: $" . number_format($invoice->getTotal(), 2) . ") Tj ET\n";
+
+        // Minimal PDF structure
+        $pdf = "%PDF-1.4\n";
+        $pdf .= "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+        $pdf .= "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n";
+        $pdf .= "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n";
+        $length = strlen($text);
+        $pdf .= "4 0 obj\n<< /Length $length >>\nstream\n$text\nendstream\nendobj\n";
+        $pdf .= "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n";
+        $pdf .= "xref\n0 6\n0000000000 65535 f \n0000000010 00000 n \n0000000053 00000 n \n0000000100 00000 n \n0000000250 00000 n \n0000000350 00000 n \n";
+        $pdf .= "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n400\n%%EOF";
+
+        file_put_contents($savePath, $pdf);
+        return $savePath;
     }
 
     /**
-     * Generate HTML version of invoice
-     * Started this as potential workaround
-     *
-     * Idea: Generate nice HTML, client can print to PDF from browser?
-     * Not ideal but might be acceptable
-     *
-     * @param Invoice $invoice
-     * @return string HTML content
+     * Export HTML version (optional)
      */
-    private function generateHTML($invoice) {
-        // Basic template - would need styling
+    public function exportHTML($invoice) {
         $html = '<html><head><title>Invoice</title></head><body>';
         $html .= '<h1>Invoice #' . $invoice->getId() . '</h1>';
         $html .= '<p>Customer: ' . htmlspecialchars($invoice->getCustomer()) . '</p>';
@@ -60,9 +52,8 @@ class PDFGenerator {
         $html .= '<tr><th>Item</th><th>Price</th><th>Quantity</th><th>Total</th></tr>';
 
         foreach ($invoice->getItems() as $item) {
-            $qty = isset($item['quantity']) ? $item['quantity'] : $item['qty'];
+            $qty = $item['qty'];
             $lineTotal = $item['price'] * $qty;
-
             $html .= '<tr>';
             $html .= '<td>' . htmlspecialchars($item['name']) . '</td>';
             $html .= '<td>$' . number_format($item['price'], 2) . '</td>';
@@ -75,48 +66,23 @@ class PDFGenerator {
         $html .= '<p><strong>Total: $' . number_format($invoice->getTotal(), 2) . '</strong></p>';
         $html .= '</body></html>';
 
-        return $html;
-    }
-
-    /**
-     * Export invoice as HTML (workaround for PDF)
-     * At least this works...
-     *
-     * @param Invoice $invoice
-     * @return string HTML file path
-     */
-    public function exportHTML($invoice) {
-        $html = $this->generateHTML($invoice);
         $filename = 'invoice_' . $invoice->getId() . '.html';
         file_put_contents($filename, $html);
         return $filename;
     }
-
-    /**
-     * Attempted to write raw PDF - gave up after 2 hours
-     * Keeping this as evidence of how hard this is
-     */
-    private function generateRawPDF_ABANDONED($invoice) {
-        // PDF header
-        // %PDF-1.4
-        // Then you need:
-        // - Catalog object
-        // - Pages object
-        // - Page object
-        // - Content stream
-        // - Font definitions
-        // - Cross-reference table
-        // - Trailer
-        //
-        // Each object has specific byte offsets that need to be calculated
-        // Text positioning uses PostScript-like commands
-        // Fonts need to be embedded or referenced correctly
-        //
-        // This is insane to do by hand for a simple invoice
-        // Would take days to get right
-        //
-        // ABANDONED THIS APPROACH
-
-        return "nope nope nope";
-    }
 }
+
+// ======================
+// Example Usage
+// ======================
+$invoice = new Invoice("demo");
+$invoice->addItem("Product1", 2.5, 3);
+$invoice->addItem("Product2", 1.8, 5);
+$invoice->applyDiscount(10); // 10% discount
+
+$pdfGen = new PDFGenerator();
+$pdfFile = $pdfGen->generatePDF($invoice); // Generates PDF
+$htmlFile = $pdfGen->exportHTML($invoice); // Generates HTML
+
+echo "PDF generated at: " . $pdfFile . "\n";
+echo "HTML generated at: " . $htmlFile . "\n";

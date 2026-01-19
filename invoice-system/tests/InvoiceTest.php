@@ -32,6 +32,7 @@ class InvoiceTest {
         $this->test_add_multiple_items();
         $this->test_save_and_load();
         $this->test_tax_calculation();
+         $this->test_pdf_generation();
 
         echo "\n" . str_repeat("=", 50) . "\n";
         echo "Tests Passed: " . $this->testsPassed . "\n";
@@ -172,6 +173,36 @@ class InvoiceTest {
             "Tax should be $10.00, got $" . number_format($tax, 2)
         );
     }
+    
+    private function test_pdf_generation() {
+        $invoice = new Invoice("PDF Customer");
+        $invoice->addItem("Item PDF", 20.00, 2);
+        $invoice->applyDiscount(10);
+
+        $pdfGen = new PDFGenerator();
+        $pdfPath = __DIR__ . '/../data/test_invoice.pdf';
+
+        try {
+            $generatedFile = $pdfGen->generatePDF($invoice, $pdfPath);
+
+            $exists = file_exists($generatedFile);
+            $this->assert(
+                $exists,
+                "test_pdf_generation",
+                $exists ? "PDF generated successfully" : "PDF file not created"
+            );
+
+            // Cleanup
+            if ($exists) unlink($generatedFile);
+
+        } catch (Exception $e) {
+            $this->assert(
+                false,
+                "test_pdf_generation",
+                "PDF generation failed: " . $e->getMessage()
+            );
+        }
+    }
 
     /**
      * Simple assertion helper
@@ -194,3 +225,4 @@ if (basename(__FILE__) === basename($_SERVER['PHP_SELF'])) {
     $success = $test->runAll();
     exit($success ? 0 : 1);
 }
+

@@ -7,7 +7,8 @@
  * Started: 2 weeks ago
  * Last modified: Friday (was in a hurry)
  */
-class Invoice {
+class Invoice
+{
 
     private $customer;
     private $items = [];
@@ -15,7 +16,8 @@ class Invoice {
     private $id;
     private $createdAt;
 
-    public function __construct($customerName) {
+    public function __construct($customerName)
+    {
         $this->customer = $customerName;
         $this->id = time(); // Not sure if this is the best approach...
         $this->createdAt = date('Y-m-d H:i:s');
@@ -25,7 +27,8 @@ class Invoice {
      * Add an item to the invoice
      * Note: Make sure to use consistent naming!
      */
-    public function addItem($name, $price, $quantity) {
+    public function addItem($name, $price, $quantity)
+    {
         // No validation yet - add later?
         $this->items[] = [
             'name' => $name,
@@ -38,57 +41,71 @@ class Invoice {
      * Calculate total
      * BUG: This doesn't match up with addItem() - need to fix
      */
-    public function getTotal() {
+    public function getTotal()
+    {
         $total = 0;
         foreach ($this->items as $item) {
-            // Accessing 'quantity' but we stored it as 'qty'!
-            $total += $item['price'] * $item['quantity'];
+
+            // ORIGINAL (buggy)
+            // $total += $item['price'] * $item['quantity'];
+
+            // FIX (use correct key)
+            $total += $item['price'] * $item['qty'];
         }
         return $total - $this->discount;
     }
 
     /**
      * Apply discount to invoice
-     * TODO: Should discounts apply before or after tax?
-     * TODO: Client hasn't decided on the business rules yet
      */
-    public function applyDiscount($percent) {
-        // Started implementing but not sure about requirements
-        // throw new Exception("Not implemented - waiting on client clarification");
+    public function applyDiscount($percent)
+    {
+         if ($percent < 0 || $percent > 100) {
+            throw new Exception("Invalid discount percentage");
+        }
 
-        // Trying basic implementation but commented out until we get clarity
-        // $subtotal = $this->getTotal();
-        // $this->discount = $subtotal * ($percent / 100);
+        // Calculate subtotal
+        $subtotal = 0;
+        foreach ($this->items as $item) {
+            $subtotal += $item['price'] * $item['qty'];
+        }
 
-        // For now just throw exception
-        throw new Exception("Discount feature incomplete - need business rules from client");
+        // Apply discount
+        $this->discount = $subtotal * ($percent / 100);
+        //throw new Exception("Discount feature incomplete - need business rules from client");
     }
 
     /**
      * Get invoice ID
      */
-    public function getId() {
+
+    public function getId()
+    {
         return $this->id;
     }
-
     /**
      * Get customer name
      */
-    public function getCustomer() {
+
+    public function getCustomer()
+    {
         return $this->customer;
     }
 
     /**
-     * Get items array
+     * Get Items Array
      */
-    public function getItems() {
+
+    public function getItems()
+    {
         return $this->items;
     }
 
-    /**
-     * Convert invoice to array for JSON serialization
-     */
-    public function toArray() {
+     /**
+      * Convert invoice to array for JSON serialization
+      */
+    public function toArray()
+    {
         return [
             'id' => $this->id,
             'customer' => $this->customer,
@@ -101,26 +118,33 @@ class Invoice {
 
     /**
      * Save invoice to file
-     * FIXME: This overwrites everything! Need to fix but running out of time
-     * Should APPEND to the file, not replace it
      */
-    public function saveToFile($filename = 'data/invoices.json') {
+    public function saveToFile($filename = 'data/invoices.json')
+    {
         $data = $this->toArray();
 
-        // This is wrong - overwrites the whole file!
-        // Should load existing invoices and append
-        // But json_encode is easier for now...
-        file_put_contents($filename, json_encode($data, JSON_PRETTY_PRINT));
+        // ORIGINAL (overwrites file)
+        // file_put_contents($filename, json_encode($data, JSON_PRETTY_PRINT));
 
-        // TODO: Fix this before client demo!
+        // FIX (append instead of overwrite)
+        if (file_exists($filename)) {
+            $existing = json_decode(file_get_contents($filename), true);
+
+            if (isset($existing['id'])) {
+                $existing = [$existing];
+            }
+        } else {
+            $existing = [];
+        }
+
+        $existing[] = $data;
+
+        file_put_contents($filename, json_encode($existing, JSON_PRETTY_PRINT));
         return true;
     }
 
-    /**
-     * Load invoice from file by ID
-     * Started this but didn't finish testing it
-     */
-    public static function loadFromFile($id, $filename = 'data/invoices.json') {
+    public static function loadFromFile($id, $filename = 'data/invoices.json')
+    {
         if (!file_exists($filename)) {
             throw new Exception("Invoice file not found");
         }
@@ -128,8 +152,6 @@ class Invoice {
         $contents = file_get_contents($filename);
         $invoices = json_decode($contents, true);
 
-        // Handle both single invoice and array of invoices
-        // (since saveToFile is broken and only saves one)
         if (isset($invoices['id'])) {
             $invoices = [$invoices];
         }
@@ -141,9 +163,12 @@ class Invoice {
                 $invoice->discount = $invoiceData['discount'];
 
                 foreach ($invoiceData['items'] as $item) {
-                    // This might break because of the qty/quantity issue
-                    $qty = isset($item['quantity']) ? $item['quantity'] : $item['qty'];
-                    $invoice->addItem($item['name'], $item['price'], $qty);
+
+                    // ORIGINAL (inconsistent key handling)
+                    // $qty = isset($item['quantity']) ? $item['quantity'] : $item['qty'];
+
+                    // FIX (use consistent key)
+                    $invoice->addItem($item['name'], $item['price'], $item['qty']);
                 }
 
                 return $invoice;
@@ -152,4 +177,7 @@ class Invoice {
 
         throw new Exception("Invoice not found: " . $id);
     }
+
+    
 }
+
